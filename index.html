@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Olympia — 9 Mystery Pieces (Dot Product of Two Vectors)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #04091a;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  /* 16:9 Broadcast Stage Container scaled cleanly to any screen */
+  #stage-wrap {
+    position: relative;
+    width: 1280px; height: 720px;
+    transform-origin: center center;
+    box-shadow: 0 25px 80px rgba(0,0,0,0.85);
+    overflow: hidden;
+    background: #091642;
+  }
+
+  .screen {
+    position: absolute; inset: 0;
+    display: none;
+    background-size: cover;
+    background-position: center;
+    animation: fadeIn 0.35s ease;
+  }
+  .screen.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: scale(1.01); } to { opacity: 1; transform: scale(1); } }
+
+  #screen-intro, #screen-finale { background-image: url('media/bg_3d_crimson.jpg'); }
+  #screen-board, #screen-question { background-image: url('media/bg_3d_royal.jpg'); }
+
+  /* True 3D Broadcast Buttons & Cards */
+  .card-3d {
+    border-radius: 14px;
+    background: linear-gradient(180deg, #10214d 0%, #071029 100%);
+    border: 2px solid #06b6d4;
+    box-shadow: 0 10px 26px rgba(0,0,0,0.55), inset 0 2px 2px rgba(255,255,255,0.22), inset 0 -3px 6px rgba(0,0,0,0.55);
+  }
+  .btn-3d {
+    cursor: pointer; border: 2px solid #fde047; border-radius: 12px;
+    color: #fff; font-weight: 800; font-family: inherit;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    text-align: center; line-height: 1.15;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.5), inset 0 2px 2px rgba(255,255,255,0.35), inset 0 -3px 5px rgba(0,0,0,0.35);
+    transition: transform 0.12s ease, filter 0.15s ease, box-shadow 0.15s ease;
+  }
+  .btn-3d:hover { filter: brightness(1.12); transform: translateY(-2px); }
+  .btn-3d:active { transform: translateY(1px) scale(0.98); }
+
+  .btn-gold { background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%); }
+  .btn-cyan { background: linear-gradient(180deg, #0ea5e9 0%, #0369a1 100%); }
+  .btn-teal { background: linear-gradient(180deg, #14b8a6 0%, #0f766e 100%); border-color: #67e8f9; }
+  .btn-blue { background: linear-gradient(180deg, #3b82f6 0%, #1e3a8a 100%); }
+  .btn-slate { background: linear-gradient(180deg, #334155 0%, #0f172a 100%); border-color: #38bdf8; }
+  .btn-purple { background: linear-gradient(180deg, #7c3aed 0%, #4c1d95 100%); }
+  .btn-emerald { background: linear-gradient(180deg, #10b981 0%, #047857 100%); }
+  .btn-red { background: linear-gradient(180deg, #ef4444 0%, #991b1b 100%); }
+
+  /* SLIDE 1: INTRO */
+  .intro-frame {
+    position: absolute; left: 26px; top: 16px; width: 1228px; height: 604px;
+    padding: 8px; border-radius: 16px;
+    background: linear-gradient(180deg, #4c0a2d, #1c0514);
+    border: 2.5px solid #fde047;
+    box-shadow: 0 14px 40px rgba(0,0,0,0.7);
+  }
+  .intro-frame video {
+    width: 100%; height: 100%; border-radius: 10px; background: #000; object-fit: cover;
+  }
+  .intro-bar {
+    position: absolute; left: 26px; right: 26px; bottom: 18px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+
+  /* SLIDE 2: BOARD */
+  .board-header {
+    position: absolute; left: 52px; top: 20px; width: 830px; height: 88px;
+    display: flex; flex-direction: column; justify-content: center;
+    padding: 0 16px; border-radius: 14px; transition: all 0.3s ease;
+  }
+  .board-header.vi-mode {
+    background: linear-gradient(180deg, #4c1d95 0%, #2e1065 100%);
+    border: 2px solid #fde047;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.45);
+  }
+  .board-title { font-size: 30px; font-weight: 900; color: #fde047; text-shadow: 0 3px 10px rgba(0,0,0,0.6); }
+  .board-sub { font-size: 18px; font-style: italic; color: #67e8f9; margin-top: 2px; }
+
+  .puzzle-frame {
+    position: absolute; left: 52px; top: 124px; width: 830px; height: 468px;
+    padding: 8px; border-radius: 14px;
+    background: linear-gradient(180deg, #1e3a8a, #09122c);
+    border: 2.5px solid #fde047;
+    box-shadow: 0 14px 36px rgba(0,0,0,0.65);
+  }
+  .puzzle-inner {
+    position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 8px;
+  }
+  .puzzle-img {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  }
+  .tiles-grid {
+    position: absolute; inset: 0;
+    display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
+  }
+  .tile {
+    position: relative; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 62px; font-weight: 900; color: #fde047;
+    text-shadow: 0 4px 12px rgba(0,0,0,0.65);
+    border: 2px solid #67e8f9;
+    background: linear-gradient(135deg, #2563eb 0%, #0f2557 100%);
+    box-shadow: inset 0 4px 6px rgba(255,255,255,0.32), inset 0 -6px 10px rgba(0,0,0,0.55);
+    transition: opacity 0.65s ease, transform 0.65s ease, filter 0.3s ease;
+  }
+  .tile:nth-child(even) {
+    background: linear-gradient(135deg, #1d4ed8 0%, #0b1c42 100%);
+  }
+  .tile:hover:not(.opened):not(.glowing) {
+    filter: brightness(1.15);
+  }
+  .tile.glowing {
+    z-index: 10;
+    color: #1e1b4b;
+    text-shadow: 0 0 16px rgba(255,255,255,0.9);
+    animation: goldPulse 0.6s ease-in-out infinite;
+    border-color: #ffffff;
+  }
+  @keyframes goldPulse {
+    0%, 100% {
+      background: linear-gradient(135deg, #fde047 0%, #f59e0b 100%);
+      box-shadow: 0 0 38px #fde047, inset 0 0 22px #ffffff;
+      transform: scale(1.03);
+    }
+    50% {
+      background: linear-gradient(135deg, #fef08a 0%, #fbbf24 100%);
+      box-shadow: 0 0 58px #ffffff, inset 0 0 30px #fde047;
+      transform: scale(1.06);
+    }
+  }
+  .tile.opened {
+    opacity: 0;
+    transform: scale(0.88);
+    pointer-events: none;
+  }
+
+  .console-right {
+    position: absolute; left: 908px; top: 124px; width: 322px; height: 468px;
+    padding: 16px; display: flex; flex-direction: column;
+  }
+  .console-title {
+    text-align: center; font-size: 19px; font-weight: 800; color: #fde047; letter-spacing: 1px; margin-bottom: 14px;
+  }
+  .q-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px;
+  }
+  .q-btn {
+    height: 76px; font-size: 22px;
+  }
+  .q-btn.solved {
+    background: linear-gradient(180deg, #10b981 0%, #065f46 100%) !important;
+    border-color: #a7f3d0 !important;
+  }
+  .console-audio {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: auto;
+  }
+  .console-audio .btn-3d { height: 84px; font-size: 15px; flex-direction: column; }
+
+  .board-bottom {
+    position: absolute; left: 52px; right: 50px; bottom: 26px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .board-bottom-left { display: flex; gap: 14px; }
+
+  /* SLIDES 3-11: QUESTION */
+  .q-topbar {
+    position: absolute; left: 48px; right: 48px; top: 22px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .q-pill {
+    height: 48px; padding: 0 26px; border-radius: 24px;
+    background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%);
+    border: 2px solid #fde047; color: #fff; font-weight: 800; font-size: 17px;
+    display: inline-flex; align-items: center;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.45), inset 0 2px 2px rgba(255,255,255,0.35);
+  }
+  .q-top-actions { display: flex; gap: 12px; }
+
+  .timer-row {
+    position: absolute; left: 48px; top: 86px; width: 816px;
+    display: flex; align-items: center; gap: 14px;
+  }
+  .timer-segs { display: flex; gap: 8px; flex: 1; }
+  .t-seg {
+    flex: 1; height: 34px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 900; font-size: 14px; color: #020617;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.4), inset 0 2px 2px rgba(255,255,255,0.45);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+  }
+  .t-seg.c-cyan { background: linear-gradient(180deg, #38bdf8, #0284c7); }
+  .t-seg.c-gold { background: linear-gradient(180deg, #fde047, #d97706); }
+  .t-seg.c-red  { background: linear-gradient(180deg, #f87171, #dc2626); }
+  .t-seg.gone   { opacity: 0.12; transform: scale(0.86); }
+
+  .q-main-card {
+    position: absolute; left: 48px; top: 144px; width: 816px; height: 540px;
+    border-color: #d97706; padding: 20px 24px;
+    display: flex; flex-direction: column;
+  }
+
+  .q-prompt-area {
+    position: relative; display: flex; gap: 18px; align-items: center;
+    min-height: 130px; margin-bottom: 14px;
+  }
+  .q-prompt-area.has-diagram { min-height: 224px; align-items: stretch; }
+
+  .q-prompt-left {
+    position: relative; flex: 1; display: flex; align-items: center;
+  }
+  .q-prompt-img {
+    max-width: 100%; max-height: 120px; object-fit: contain;
+  }
+  .q-prompt-area.has-diagram .q-prompt-img { max-height: 195px; }
+
+  /* Bilingual Vietnamese Overlay */
+  .vi-overlay {
+    position: absolute; inset: -6px -8px; z-index: 5;
+    border-radius: 12px; padding: 10px 16px;
+    background: linear-gradient(180deg, #3b1764 0%, #1e1042 100%);
+    border: 2px solid #fde047;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.55);
+    display: none; flex-direction: column; justify-content: center; gap: 6px;
+    animation: fadeIn 0.22s ease;
+  }
+  .vi-overlay.show { display: flex; }
+  .vi-badge { font-size: 13px; font-weight: 800; color: #fde047; letter-spacing: 0.5px; }
+  .vi-prompt-img { max-width: 100%; max-height: 82px; object-fit: contain; align-self: flex-start; }
+  .q-prompt-area.has-diagram .vi-prompt-img { max-height: 155px; }
+  .vi-opts-line { font-size: 13.5px; font-weight: 700; color: #fde047; margin-top: 2px; }
+
+  .q-diagram-box {
+    width: 248px; height: 226px; flex-shrink: 0;
+    border-radius: 12px; padding: 6px;
+    background: linear-gradient(180deg, #0f1b3d, #070d21);
+    border: 2px solid #67e8f9;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.5);
+  }
+  .q-diagram-box img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; }
+
+  /* 4 Option Buttons */
+  .opts-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
+    margin-bottom: 14px;
+  }
+  .opts-grid.row4 {
+    grid-template-columns: repeat(4, 1fr); gap: 10px;
+  }
+  .opt-btn {
+    position: relative; cursor: pointer;
+    height: 70px; border-radius: 14px; padding: 0 46px 0 16px;
+    background: linear-gradient(180deg, #234085 0%, #11224d 100%);
+    border: 2px solid #06b6d4; color: #fff;
+    display: flex; align-items: center; gap: 10px;
+    box-shadow: 0 6px 14px rgba(0,0,0,0.45), inset 0 2px 2px rgba(255,255,255,0.28);
+    transition: transform 0.12s ease, filter 0.15s ease;
+  }
+  .opts-grid.row4 .opt-btn { height: 74px; padding: 0 38px 0 10px; gap: 6px; }
+  .opt-btn:hover { filter: brightness(1.14); transform: translateY(-2px); }
+  .opt-letter { font-size: 19px; font-weight: 900; color: #fde047; flex-shrink: 0; }
+  .opt-text { font-size: 18px; font-weight: 700; color: #fff; }
+  .opt-img { max-height: 40px; max-width: calc(100% - 26px); object-fit: contain; }
+  .opts-grid.row4 .opt-img { max-height: 32px; }
+
+  .opt-mark {
+    position: absolute; right: 10px; top: 50%; transform: translateY(-50%) scale(0);
+    width: 34px; height: 34px; border-radius: 50%; border: 2px solid #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 17px; font-weight: 900; color: #fff;
+    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .opts-grid.row4 .opt-mark { width: 28px; height: 28px; right: 7px; font-size: 14px; }
+  .opt-mark.ok { background: linear-gradient(180deg, #34d399, #059669); }
+  .opt-mark.bad { background: linear-gradient(180deg, #f87171, #dc2626); }
+  .opt-btn.revealed .opt-mark { transform: translateY(-50%) scale(1); }
+
+  /* Feedback Banner (Hidden until answer clicked!) */
+  .fb-banner {
+    margin-top: auto; height: 156px; border-radius: 14px; padding: 14px 20px;
+    display: none; align-items: center; justify-content: space-between; gap: 16px;
+    animation: slideUp 0.28s ease;
+  }
+  @keyframes slideUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+  .fb-banner.show { display: flex; }
+  .fb-ok {
+    background: linear-gradient(180deg, #047857 0%, #064e3b 100%);
+    border: 2px solid #fde047;
+    box-shadow: 0 8px 22px rgba(0,0,0,0.5), inset 0 2px 2px rgba(255,255,255,0.25);
+  }
+  .fb-bad {
+    background: linear-gradient(180deg, #991b1b 0%, #450a0a 100%);
+    border: 2px solid #ef4444;
+    box-shadow: 0 8px 22px rgba(0,0,0,0.5), inset 0 2px 2px rgba(255,255,255,0.25);
+  }
+  .fb-left { display: flex; flex-direction: column; gap: 10px; max-width: 530px; }
+  .fb-title { font-size: 24px; font-weight: 900; }
+  .fb-ok .fb-title { color: #fde047; }
+  .fb-bad .fb-title { color: #ffffff; font-size: 28px; }
+  .fb-sol-img { max-height: 54px; max-width: 510px; object-fit: contain; align-self: flex-start; }
+  .fb-action-btn { width: 196px; height: 112px; font-size: 19px; flex-direction: column; }
+
+  /* Right 3D MC Studio Pod */
+  .mc-pod {
+    position: absolute; left: 890px; top: 86px; width: 342px; height: 598px;
+    padding: 28px 20px; display: flex; flex-direction: column; align-items: center;
+  }
+  .mc-avatar-wrap {
+    position: relative; width: 224px; height: 224px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    margin-top: 10px; margin-bottom: 18px;
+    border-radius: 50%; transition: transform 0.2s ease;
+  }
+  .mc-avatar-wrap:hover { transform: scale(1.04); }
+  .mc-avatar-wrap.speaking::after {
+    content: ''; position: absolute; inset: -10px; border-radius: 50%;
+    border: 4px solid #38bdf8;
+    animation: speakRing 1s ease-out infinite;
+  }
+  @keyframes speakRing {
+    0% { transform: scale(0.95); opacity: 0.9; border-color: #fde047; }
+    100% { transform: scale(1.16); opacity: 0; border-color: #38bdf8; }
+  }
+  .mc-avatar-wrap img { width: 100%; height: 100%; object-fit: contain; }
+  .mc-name { font-size: 23px; font-weight: 900; color: #fde047; text-align: center; }
+  .mc-sub { font-size: 15px; font-style: italic; color: #67e8f9; margin-top: 6px; margin-bottom: 36px; }
+  .mc-listen-btn { width: 256px; height: 104px; font-size: 20px; flex-direction: column; }
+
+  /* SLIDE 12: FINALE */
+  .finale-title {
+    position: absolute; left: 40px; right: 40px; top: 20px;
+    text-align: center; font-size: 30px; font-weight: 900; color: #fde047;
+    text-shadow: 0 4px 14px rgba(0,0,0,0.7);
+  }
+  .finale-frame {
+    position: absolute; left: 130px; top: 82px; width: 1020px; height: 536px;
+    padding: 10px; border-radius: 16px;
+    background: linear-gradient(180deg, #4c0a2d, #1c0514);
+    border: 2.5px solid #fde047;
+    box-shadow: 0 16px 46px rgba(0,0,0,0.7);
+  }
+  .finale-frame img { width: 100%; height: 100%; object-fit: cover; border-radius: 10px; }
+  .finale-bar {
+    position: absolute; left: 130px; right: 130px; bottom: 22px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .finale-bar-left { display: flex; gap: 14px; }
+</style>
+</head>
+<body>
+<div id="stage-wrap">
+
+  <!-- SLIDE 1: 34s FULL-HD VTV3 INTRO -->
+  <section id="screen-intro" class="screen active">
+    <div class="intro-frame">
+      <video id="intro-video" controls playsinline poster="media/intro_poster.jpg" preload="metadata">
+        <source src="media/intro_34s.mp4" type="video/mp4" />
+      </video>
+    </div>
+    <div class="intro-bar">
+      <button class="btn-3d btn-slate" style="width:190px;height:56px;font-size:16px;" onclick="toggleFullscreen()">⛶ FULLSCREEN</button>
+      <button class="btn-3d btn-gold" style="width:310px;height:62px;font-size:22px;" onclick="goBoard()">START ▶</button>
+    </div>
+  </section>
+
+  <!-- SLIDE 2: 9-PIECE MYSTERY BOARD -->
+  <section id="screen-board" class="screen">
+    <div id="board-header" class="board-header">
+      <div id="board-title" class="board-title">🏆 OLYMPIA — 9 MYSTERY PIECES</div>
+      <div id="board-sub" class="board-sub">Dot Product of Two Vectors</div>
+    </div>
+
+    <div class="puzzle-frame">
+      <div class="puzzle-inner">
+        <img class="puzzle-img" src="media/vietnam_army_mystery.jpg" alt="Mystery 22/12" />
+        <div id="tiles-grid" class="tiles-grid"></div>
+      </div>
+    </div>
+
+    <div class="card-3d console-right">
+      <div class="console-title">QUESTIONS</div>
+      <div id="q-grid" class="q-grid"></div>
+      <div class="console-audio">
+        <button class="btn-3d btn-teal" onclick="playAudio('media/audio/mc_welcome.mp3')"><span>🎙️</span><span>MC HOST</span></button>
+        <button class="btn-3d btn-blue" onclick="playAudio('media/audio/o22_start.mp3')"><span>🎵</span><span>O22</span></button>
+      </div>
+    </div>
+
+    <div class="board-bottom">
+      <div class="board-bottom-left">
+        <button class="btn-3d btn-slate" style="width:155px;height:52px;font-size:15px;" onclick="goIntro()">◀ INTRO</button>
+        <button class="btn-3d btn-purple" style="width:155px;height:52px;font-size:15px;" onclick="toggleBoardLang()">🌐 VI / EN</button>
+        <button class="btn-3d btn-slate" style="width:140px;height:52px;font-size:15px;" onclick="resetBoard()">🔄 RESET</button>
+        <button class="btn-3d btn-slate" style="width:58px;height:52px;font-size:18px;" title="Fullscreen" onclick="toggleFullscreen()">⛶</button>
+      </div>
+      <button class="btn-3d btn-gold" style="width:322px;height:52px;font-size:17px;" onclick="goFinale()">🏆 REVEAL SECRET ▶</button>
+    </div>
+  </section>
+
+  <!-- SLIDES 3-11: QUESTION VIEW -->
+  <section id="screen-question" class="screen">
+    <div class="q-topbar">
+      <div id="q-pill" class="q-pill">QUESTION 1 • DEFINITION</div>
+      <div class="q-top-actions">
+        <button class="btn-3d btn-purple" style="width:162px;height:48px;font-size:15px;" onclick="toggleQLang()">🌐 VI / EN</button>
+        <button class="btn-3d btn-slate" style="width:156px;height:48px;font-size:15px;" onclick="goBoard()">◀ BOARD</button>
+      </div>
+    </div>
+
+    <div class="timer-row">
+      <button class="btn-3d btn-cyan" style="width:176px;height:44px;font-size:17px;" onclick="startTimer10s()">⏱️ 10s</button>
+      <div id="timer-segs" class="timer-segs"></div>
+    </div>
+
+    <div class="card-3d q-main-card">
+      <div id="q-prompt-area" class="q-prompt-area">
+        <div class="q-prompt-left">
+          <img id="q-prompt-en" class="q-prompt-img" alt="Question" />
+          <div id="vi-overlay" class="vi-overlay">
+            <div class="vi-badge">🇻🇳 TIẾNG VIỆT</div>
+            <img id="q-prompt-vi" class="vi-prompt-img" alt="Vietnamese Question" />
+            <div id="vi-opts-line" class="vi-opts-line"></div>
+          </div>
+        </div>
+        <div id="q-diagram-box" class="q-diagram-box" style="display:none;">
+          <img id="q-diagram-img" alt="Diagram" />
+        </div>
+      </div>
+
+      <div id="opts-grid" class="opts-grid"></div>
+
+      <div id="fb-ok" class="fb-banner fb-ok">
+        <div class="fb-left">
+          <div class="fb-title">✔ CORRECT!</div>
+          <img id="fb-sol-img" class="fb-sol-img" alt="Solution" />
+        </div>
+        <button id="btn-open-piece" class="btn-3d btn-emerald fb-action-btn" onclick="openCurrentPiece()">
+          <span>🧩 OPEN #1</span><span>▶</span>
+        </button>
+      </div>
+
+      <div id="fb-bad" class="fb-banner fb-bad">
+        <div class="fb-left">
+          <div class="fb-title">✖ INCORRECT!</div>
+        </div>
+        <button class="btn-3d btn-red fb-action-btn" onclick="goBoard()">◀ BOARD</button>
+      </div>
+    </div>
+
+    <div class="card-3d mc-pod">
+      <div id="mc-avatar-wrap" class="mc-avatar-wrap" onclick="playCurrentMC()">
+        <img src="media/chatai_mc_3d.png" alt="ChatAI MC" />
+      </div>
+      <div class="mc-name">🎙️ ChatAI MC HOST</div>
+      <div class="mc-sub">Studio Broadcast Voice</div>
+      <button class="btn-3d btn-teal mc-listen-btn" onclick="playCurrentMC()">
+        <span>🎙️ LISTEN</span><span>(MC VOICE)</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- SLIDE 12: GRAND FINALE 22/12 -->
+  <section id="screen-finale" class="screen">
+    <div class="finale-title">🎖️ DECEMBER 22ND — VIETNAM PEOPLE'S ARMY DAY 🎖️</div>
+    <div class="finale-frame">
+      <img src="media/vietnam_army_22_12.jpg" alt="22/12" />
+    </div>
+    <div class="finale-bar">
+      <div class="finale-bar-left">
+        <button class="btn-3d btn-gold" style="width:225px;height:54px;font-size:16px;" onclick="playAudio('media/audio/o22_victory.mp3')">🎵 O22 VICTORY</button>
+        <button class="btn-3d btn-teal" style="width:235px;height:54px;font-size:16px;" onclick="playAudio('media/audio/mc_finale.mp3')">🎙️ MC FINALE</button>
+      </div>
+      <button class="btn-3d btn-slate" style="width:235px;height:54px;font-size:16px;" onclick="goBoard()">◀ BOARD</button>
+    </div>
+  </section>
+
+</div>
+
+<script>
+const QUESTIONS = [{"num": 1, "tag": "DEFINITION", "correct": 1, "promptEn": "media/tex/v5_q1_fullprompt.png", "promptVi": "media/tex/v8_q1_vi.png", "viOpts": "A. Một vectơ  |  B. Một số thực (vô hướng)  |  C. Một điểm  |  D. Một đường thẳng", "opts": [{"type": "text", "val": "A vector"}, {"type": "text", "val": "A real number (scalar)"}, {"type": "text", "val": "A point"}, {"type": "text", "val": "A line"}], "sol": "media/tex/v5_q1_sol.png", "diagram": null, "audio": "media/audio/mc_q1.mp3"}, {"num": 2, "tag": "FORMULA", "correct": 1, "promptEn": "media/tex/v5_q2_fullprompt.png", "promptVi": "media/tex/v8_q2_vi.png", "viOpts": null, "opts": [{"type": "img", "val": "media/tex/v5_q2_a.png"}, {"type": "img", "val": "media/tex/v5_q2_b.png"}, {"type": "img", "val": "media/tex/v5_q2_c.png"}, {"type": "img", "val": "media/tex/v5_q2_d.png"}], "sol": "media/tex/v5_q2_sol.png", "diagram": null, "audio": "media/audio/mc_q2.mp3"}, {"num": 3, "tag": "OBTUSE ANGLE", "correct": 2, "promptEn": "media/tex/v5_q3_fullprompt.png", "promptVi": "media/tex/v8_q3_vi.png", "viOpts": null, "opts": [{"type": "img", "val": "media/tex/v5_q3_a.png"}, {"type": "img", "val": "media/tex/v5_q3_b.png"}, {"type": "img", "val": "media/tex/v5_q3_c.png"}, {"type": "img", "val": "media/tex/v5_q3_d.png"}], "sol": "media/tex/v5_q3_sol.png", "diagram": null, "audio": "media/audio/mc_q3.mp3"}, {"num": 4, "tag": "SIGN RULE", "correct": 1, "promptEn": "media/tex/v5_q4_fullprompt.png", "promptVi": "media/tex/v8_q4_vi.png", "viOpts": "A. Góc vuông (90°)  |  B. Góc nhọn (< 90°)  |  C. Góc tù (> 90°)  |  D. Góc bẹt (180°)", "opts": [{"type": "text", "val": "Right (90°)"}, {"type": "text", "val": "Acute (< 90°)"}, {"type": "text", "val": "Obtuse (> 90°)"}, {"type": "text", "val": "Straight (180°)"}], "sol": "media/tex/v5_q4_sol.png", "diagram": null, "audio": "media/audio/mc_q4.mp3"}, {"num": 5, "tag": "ORTHOGONAL", "correct": 1, "promptEn": "media/tex/v5_q5_fullprompt.png", "promptVi": "media/tex/v8_q5_vi.png", "viOpts": null, "opts": [{"type": "img", "val": "media/tex/v5_q5_a.png"}, {"type": "img", "val": "media/tex/v5_q5_b.png"}, {"type": "img", "val": "media/tex/v5_q5_c.png"}, {"type": "img", "val": "media/tex/v5_q5_d.png"}], "sol": "media/tex/v5_q5_sol.png", "diagram": null, "audio": "media/audio/mc_q5.mp3"}, {"num": 6, "tag": "SCALAR SQUARE", "correct": 2, "promptEn": "media/tex/v5_q6_fullprompt.png", "promptVi": "media/tex/v8_q6_vi.png", "viOpts": null, "opts": [{"type": "img", "val": "media/tex/v5_q6_a.png"}, {"type": "img", "val": "media/tex/v5_q6_b.png"}, {"type": "img", "val": "media/tex/v5_q6_c.png"}, {"type": "img", "val": "media/tex/v5_q6_d.png"}], "sol": "media/tex/v5_q6_sol.png", "diagram": null, "audio": "media/audio/mc_q6.mp3"}, {"num": 7, "tag": "EQUILATERAL △", "correct": 1, "promptEn": "media/tex/v5_q7_fullprompt.png", "promptVi": "media/tex/v8_q7_vi.png", "viOpts": null, "opts": [{"type": "img", "val": "media/tex/v5_q7_a.png"}, {"type": "img", "val": "media/tex/v5_q7_b.png"}, {"type": "img", "val": "media/tex/v5_q7_c.png"}, {"type": "img", "val": "media/tex/v5_q7_d.png"}], "sol": "media/tex/v5_q7_sol.png", "diagram": "media/fig_q7_equilateral.png", "audio": "media/audio/mc_q7.mp3"}, {"num": 8, "tag": "RIGHT ISOSCELES △", "correct": 3, "promptEn": "media/tex/v5_q8_fullprompt.png", "promptVi": "media/tex/v8_q8_vi.png", "viOpts": null, "opts": [{"type": "img", "val": "media/tex/v5_q8_a.png"}, {"type": "img", "val": "media/tex/v5_q8_b.png"}, {"type": "img", "val": "media/tex/v5_q8_c.png"}, {"type": "img", "val": "media/tex/v5_q8_d.png"}], "sol": "media/tex/v5_q8_sol.png", "diagram": "media/fig_q8_right_iso.png", "audio": "media/audio/mc_q8.mp3"}, {"num": 9, "tag": "ANGLE OF VECTORS", "correct": 0, "promptEn": "media/tex/v5_q9_fullprompt.png", "promptVi": "media/tex/v8_q9_vi.png", "viOpts": null, "opts": [{"type": "img", "val": "media/tex/v5_q9_a.png"}, {"type": "img", "val": "media/tex/v5_q9_b.png"}, {"type": "img", "val": "media/tex/v5_q9_c.png"}, {"type": "img", "val": "media/tex/v5_q9_d.png"}], "sol": "media/tex/v5_q9_sol.png", "diagram": null, "audio": "media/audio/mc_q9.mp3"}];
+const openedTiles = new Set();
+let currentQ = null;
+let boardVi = false;
+let qVi = false;
+let activeAudio = null;
+let timerInterval = null;
+let timerSec = 10;
+
+/* Responsive 16:9 stage scaling */
+function fitStage() {
+  const wrap = document.getElementById('stage-wrap');
+  const scale = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  wrap.style.transform = `scale(${scale})`;
+}
+window.addEventListener('resize', fitStage);
+fitStage();
+
+function toggleFullscreen() {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen?.();
+  } else {
+    document.exitFullscreen?.();
+  }
+}
+
+/* Clean Audio Engine (zero overlap, works on every browser) */
+function stopAudio() {
+  if (activeAudio) {
+    activeAudio.pause();
+    activeAudio.currentTime = 0;
+    activeAudio = null;
+  }
+  document.getElementById('mc-avatar-wrap')?.classList.remove('speaking');
+}
+
+function playAudio(src, isMC = false) {
+  stopAudio();
+  const a = new Audio(src);
+  activeAudio = a;
+  if (isMC) {
+    const wrap = document.getElementById('mc-avatar-wrap');
+    wrap.classList.add('speaking');
+    a.onended = () => wrap.classList.remove('speaking');
+  }
+  a.play().catch(err => console.warn('Audio play:', err));
+  return a;
+}
+
+function stopTimer() {
+  if (timerInterval) {
+    clearInterval(timerInterval);
+    timerInterval = null;
+  }
+}
+
+function showScreen(id) {
+  stopAudio();
+  stopTimer();
+  const vid = document.getElementById('intro-video');
+  if (id !== 'screen-intro' && vid) { vid.pause(); }
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+/* Build Board Tiles & Q Buttons */
+function initBoard() {
+  const tg = document.getElementById('tiles-grid');
+  const qg = document.getElementById('q-grid');
+  tg.innerHTML = '';
+  qg.innerHTML = '';
+  for (let i = 1; i <= 9; i++) {
+    const tile = document.createElement('div');
+    tile.className = 'tile' + (openedTiles.has(i) ? ' opened' : '');
+    tile.id = 'tile-' + i;
+    tile.textContent = i;
+    tile.onclick = () => triggerTileOpen(i);
+    tg.appendChild(tile);
+
+    const qb = document.createElement('button');
+    qb.className = 'btn-3d btn-cyan q-btn' + (openedTiles.has(i) ? ' solved' : '');
+    qb.id = 'qbtn-' + i;
+    qb.textContent = openedTiles.has(i) ? ('✔ Q' + i) : ('Q' + i);
+    qb.onclick = () => openQuestion(i);
+    qg.appendChild(qb);
+  }
+}
+initBoard();
+
+function triggerTileOpen(num) {
+  if (openedTiles.has(num)) return;
+  const tile = document.getElementById('tile-' + num);
+  if (!tile || tile.classList.contains('glowing')) return;
+
+  // 0.0s: Golden 3s pulse + O22 chime
+  tile.classList.add('glowing');
+  tile.textContent = `✨ #${num} ✨`;
+  playAudio('media/audio/o22_open_q.mp3');
+
+  // 3.0s: Smooth dissolve open + loud O22 flip sound!
+  setTimeout(() => {
+    tile.classList.remove('glowing');
+    tile.classList.add('opened');
+    openedTiles.add(num);
+    const qb = document.getElementById('qbtn-' + num);
+    if (qb) {
+      qb.classList.add('solved');
+      qb.textContent = '✔ Q' + num;
+    }
+    playAudio('media/audio/o22_flip.mp3');
+  }, 3000);
+}
+
+function resetBoard() {
+  stopAudio();
+  openedTiles.clear();
+  initBoard();
+}
+
+function toggleBoardLang() {
+  boardVi = !boardVi;
+  const hdr = document.getElementById('board-header');
+  const t = document.getElementById('board-title');
+  const s = document.getElementById('board-sub');
+  if (boardVi) {
+    hdr.classList.add('vi-mode');
+    t.textContent = '🏆 OLYMPIA — LẬT 9 MẢNH GHÉP BÍ ẨN';
+    s.textContent = 'Chủ đề: Tích vô hướng của hai vectơ (Nhấn 🌐 VI / EN để đổi lại tiếng Anh)';
+  } else {
+    hdr.classList.remove('vi-mode');
+    t.textContent = '🏆 OLYMPIA — 9 MYSTERY PIECES';
+    s.textContent = 'Dot Product of Two Vectors';
+  }
+}
+
+function goIntro() { showScreen('screen-intro'); }
+function goBoard() { showScreen('screen-board'); }
+function goFinale() {
+  showScreen('screen-finale');
+  playAudio('media/audio/o22_victory.mp3');
+}
+
+/* Open Question Slide */
+function openQuestion(num) {
+  currentQ = QUESTIONS[num - 1];
+  qVi = false;
+  showScreen('screen-question');
+
+  document.getElementById('q-pill').textContent = `QUESTION ${currentQ.num} • ${currentQ.tag}`;
+  document.getElementById('q-prompt-en').src = currentQ.promptEn;
+  document.getElementById('q-prompt-vi').src = currentQ.promptVi;
+
+  const viOv = document.getElementById('vi-overlay');
+  viOv.classList.remove('show');
+  const viOpts = document.getElementById('vi-opts-line');
+  if (currentQ.viOpts) {
+    viOpts.style.display = 'block';
+    viOpts.textContent = currentQ.viOpts;
+  } else {
+    viOpts.style.display = 'none';
+  }
+
+  const area = document.getElementById('q-prompt-area');
+  const dBox = document.getElementById('q-diagram-box');
+  const og = document.getElementById('opts-grid');
+  if (currentQ.diagram) {
+    area.classList.add('has-diagram');
+    dBox.style.display = 'flex';
+    document.getElementById('q-diagram-img').src = currentQ.diagram;
+    og.className = 'opts-grid row4';
+  } else {
+    area.classList.remove('has-diagram');
+    dBox.style.display = 'none';
+    og.className = 'opts-grid';
+  }
+
+  // Build 10s timer segments
+  const ts = document.getElementById('timer-segs');
+  ts.innerHTML = '';
+  for (let i = 0; i < 10; i++) {
+    const seg = document.createElement('div');
+    seg.className = 't-seg ' + (i < 6 ? 'c-cyan' : (i < 8 ? 'c-gold' : 'c-red'));
+    seg.id = 'tseg-' + i;
+    seg.textContent = 10 - i;
+    ts.appendChild(seg);
+  }
+
+  // Hide feedback banners initially
+  document.getElementById('fb-ok').classList.remove('show');
+  document.getElementById('fb-bad').classList.remove('show');
+  document.getElementById('fb-sol-img').src = currentQ.sol;
+  document.getElementById('btn-open-piece').innerHTML = `<span>🧩 OPEN #${currentQ.num}</span><span>▶</span>`;
+
+  // Build 4 options
+  const letters = ['A.', 'B.', 'C.', 'D.'];
+  og.innerHTML = '';
+  currentQ.opts.forEach((opt, idx) => {
+    const isOk = (idx === currentQ.correct);
+    const btn = document.createElement('div');
+    btn.className = 'opt-btn';
+    btn.innerHTML = `<span class="opt-letter">${letters[idx]}</span>` +
+      (opt.type === 'img'
+        ? `<img class="opt-img" src="${opt.val}" alt="Option" />`
+        : `<span class="opt-text">${opt.val}</span>`) +
+      `<span class="opt-mark ${isOk ? 'ok' : 'bad'}">${isOk ? '✔' : '✖'}</span>`;
+
+    btn.onclick = () => {
+      stopTimer();
+      btn.classList.add('revealed');
+      if (isOk) {
+        document.getElementById('fb-bad').classList.remove('show');
+        document.getElementById('fb-ok').classList.add('show');
+        playAudio('media/audio/o22_correct_voice.mp3');
+      } else {
+        document.getElementById('fb-ok').classList.remove('show');
+        document.getElementById('fb-bad').classList.add('show');
+        playAudio('media/audio/o22_wrong_voice.mp3');
+      }
+    };
+    og.appendChild(btn);
+  });
+}
+
+function toggleQLang() {
+  qVi = !qVi;
+  document.getElementById('vi-overlay').classList.toggle('show', qVi);
+}
+
+function playCurrentMC() {
+  if (currentQ) playAudio(currentQ.audio, true);
+}
+
+function startTimer10s() {
+  stopTimer();
+  for (let i = 0; i < 10; i++) {
+    document.getElementById('tseg-' + i)?.classList.remove('gone');
+  }
+  playAudio('media/audio/o22_timer_10s.mp3');
+  let step = 0;
+  timerInterval = setInterval(() => {
+    const seg = document.getElementById('tseg-' + step);
+    if (seg) seg.classList.add('gone');
+    step++;
+    if (step >= 10) stopTimer();
+  }, 1000);
+}
+
+/* Automatic jump to Board -> 3s golden glow -> auto-open piece! */
+function openCurrentPiece() {
+  const num = currentQ.num;
+  goBoard();
+  setTimeout(() => triggerTileOpen(num), 260);
+}
+</script>
+</body>
+</html>
